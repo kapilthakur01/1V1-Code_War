@@ -64,13 +64,6 @@ const featureCards = [
   },
 ]
 
-const recentActivities = [
-  { type: 'win', label: 'Coding Battle – Won', sub: 'vs. AryanSharma', score: 850, time: '2 hours ago', color: '#10B981', bg: 'rgba(16,185,129,0.12)', icon: FiCode },
-  { type: 'done', label: 'Debate – Completed', sub: 'Topic: AI and Human Future', score: 760, time: '5 hours ago', color: '#7C3AED', bg: 'rgba(124,58,237,0.12)', icon: FiMessageCircle },
-  { type: 'loss', label: 'Coding Battle – Lost', sub: 'vs. Rohit23', score: 420, time: '1 day ago', color: '#EF4444', bg: 'rgba(239,68,68,0.12)', icon: FiCode },
-  { type: 'join', label: 'Joined Public Matchmaking', sub: 'Coding Battle', score: null, time: '1 day ago', color: '#4F46E5', bg: 'rgba(79,70,229,0.12)', icon: FiUser },
-  { type: 'join', label: 'Joined Debate Arena', sub: 'Topic: Education vs. Technology', score: null, time: '2 days ago', color: '#7C3AED', bg: 'rgba(124,58,237,0.12)', icon: FiMessageCircle },
-]
 
 const upcomingMatches = [
   { label: 'Coding Battle', sub: 'Public Matchmaking', badge: 'Starts in 12 min', badgeColor: '#4F46E5', icon: FiCode },
@@ -95,8 +88,10 @@ export default function Dashboard() {
   const wins      = user?.stats?.wins    || 0
   const battles   = user?.stats?.battles || 0
   const winStreak = user?.stats?.winStreak || 0
-  const winRate   = battles > 0 ? Math.round((wins / battles) * 100) : 75
-  const debateWinRate = 60 // placeholder until debate stats API exists
+  const winRate   = battles > 0 ? Math.round((wins / battles) * 100) : 0
+  const debateWins    = user?.stats?.debateWins    || 0
+  const debateBattles = user?.stats?.debateBattles || 0
+  const debateWinRate = debateBattles > 0 ? Math.round((debateWins / debateBattles) * 100) : 0
 
   return (
     <div className="dash-page">
@@ -187,30 +182,45 @@ export default function Dashboard() {
                 <Link to="/history" className="dash-view-all">View All</Link>
               </div>
               <div className="dash-activity-list">
-                {(history.length > 0 ? history.slice(0, 5).map((b, i) => ({
-                  type: b.outcome === 'Win' ? 'win' : b.outcome === 'Loss' ? 'loss' : 'done',
-                  label: `Coding Battle – ${b.outcome}`,
-                  sub: `vs. ${b.opponentResult?.username || '?'}`,
-                  score: b.myResult?.score ?? null,
-                  time: 'Recently',
-                  color: b.outcome === 'Win' ? '#10B981' : b.outcome === 'Loss' ? '#EF4444' : '#4F46E5',
-                  bg: b.outcome === 'Win' ? 'rgba(16,185,129,0.12)' : b.outcome === 'Loss' ? 'rgba(239,68,68,0.12)' : 'rgba(79,70,229,0.12)',
-                  icon: FiCode,
-                })) : recentActivities).map((act, i) => (
-                  <div key={i} className="dash-activity-item">
-                    <div className="dash-activity-icon" style={{ background: act.bg }}>
-                      <act.icon size={15} style={{ color: act.color }} />
-                    </div>
-                    <div className="dash-activity-info">
-                      <span className="dash-activity-label" style={{ color: act.color }}>{act.label}</span>
-                      <span className="dash-activity-sub">{act.sub}</span>
-                    </div>
-                    <div className="dash-activity-meta">
-                      {act.score !== null && <span className="dash-activity-score">Score: {act.score}</span>}
-                      <span className="dash-activity-time">{act.time}</span>
-                    </div>
+                {histLoading ? (
+                  <div className="dash-activity-empty">
+                    <span style={{ color: '#94A3B8', fontSize: 14 }}>Loading…</span>
                   </div>
-                ))}
+                ) : history.length === 0 ? (
+                  <div className="dash-activity-empty" style={{ textAlign: 'center', padding: '32px 0', color: '#94A3B8' }}>
+                    <FiClock size={32} style={{ marginBottom: 10, opacity: 0.4 }} />
+                    <p style={{ fontSize: 14, margin: 0 }}>No activity yet.</p>
+                    <p style={{ fontSize: 12, margin: '4px 0 0' }}>Play a battle or debate to get started!</p>
+                  </div>
+                ) : (
+                  history.slice(0, 5).map((b, i) => {
+                    const act = {
+                      type: b.outcome === 'Win' ? 'win' : b.outcome === 'Loss' ? 'loss' : 'done',
+                      label: `Coding Battle – ${b.outcome}`,
+                      sub: `vs. ${b.opponentResult?.username || '?'}`,
+                      score: b.myResult?.score ?? null,
+                      time: 'Recently',
+                      color: b.outcome === 'Win' ? '#10B981' : b.outcome === 'Loss' ? '#EF4444' : '#4F46E5',
+                      bg: b.outcome === 'Win' ? 'rgba(16,185,129,0.12)' : b.outcome === 'Loss' ? 'rgba(239,68,68,0.12)' : 'rgba(79,70,229,0.12)',
+                      icon: FiCode,
+                    }
+                    return (
+                      <div key={i} className="dash-activity-item">
+                        <div className="dash-activity-icon" style={{ background: act.bg }}>
+                          <act.icon size={15} style={{ color: act.color }} />
+                        </div>
+                        <div className="dash-activity-info">
+                          <span className="dash-activity-label" style={{ color: act.color }}>{act.label}</span>
+                          <span className="dash-activity-sub">{act.sub}</span>
+                        </div>
+                        <div className="dash-activity-meta">
+                          {act.score !== null && <span className="dash-activity-score">Score: {act.score}</span>}
+                          <span className="dash-activity-time">{act.time}</span>
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
               </div>
             </motion.div>
 
@@ -237,13 +247,13 @@ export default function Dashboard() {
                   <DonutChart pct={debateWinRate} color="#A855F7" />
                   <div className="dash-perf-chart-label">
                     <strong>Debate Win Rate</strong>
-                    <span>{Math.round(battles * 0.6)} / {battles} Debates Won</span>
+                    <span>{debateWins} / {debateBattles} Debates Won</span>
                   </div>
                 </div>
               </div>
               <div className="dash-perf-stats">
                 <div className="dash-perf-stat">
-                  <span className="dash-perf-stat-val">{user?.stats?.avgScore || 720}</span>
+                  <span className="dash-perf-stat-val">{user?.stats?.avgScore || 0}</span>
                   <span className="dash-perf-stat-lbl">Avg. Score</span>
                 </div>
                 <div className="dash-perf-stat">
